@@ -1,0 +1,85 @@
+"""Request/response schemas (pydantic v2). Money is strict integer fen."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
+
+InvoiceAction = Literal["apply", "issue", "red_reverse"]
+
+
+class ContractCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    contract_no: str = Field(min_length=1, max_length=64)
+    amount_fen: StrictInt = Field(gt=0)
+    start_date: date
+    end_date: date
+    site_id: str | None = None
+
+    @field_validator("start_date", "end_date")
+    @classmethod
+    def _dates_ok(cls, value: date) -> date:
+        return value
+
+    def model_post_init(self, __context) -> None:  # noqa: D401 - pydantic hook
+        if self.end_date < self.start_date:
+            raise ValueError("end_date must not be earlier than start_date")
+
+
+class PlanIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    seq_no: StrictInt = Field(ge=1)
+    amount_due_fen: StrictInt = Field(gt=0)
+    due_date: date
+
+
+class PlanBatchCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    plans: list[PlanIn] = Field(min_length=1)
+
+
+class PlanPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    amount_due_fen: StrictInt | None = Field(default=None, gt=0)
+    due_date: date | None = None
+
+
+class ReceiptCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    amount_fen: StrictInt = Field(gt=0)
+    received_on: date | None = None
+    note: str | None = Field(default=None, max_length=500)
+
+
+class WriteOffRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1, max_length=500)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("reason must not be blank")
+        return value.strip()
+
+
+class InvoiceRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: InvoiceAction
+    invoice_no: str | None = Field(default=None, max_length=32)
+    invoice_date: date | None = None
+
+
+class RefreshResult(BaseModel):
+    checked: int
+    changed: int
+    items: list[dict]
