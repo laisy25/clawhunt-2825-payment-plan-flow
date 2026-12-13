@@ -1,9 +1,9 @@
 OK    GET  /healthz — {'status': 'ok'}
-OK    POST /contracts — 201 amount_fen=300000 id=19121dec-ec31-47f4-a64b-54e87ef4d9f9
+OK    POST /contracts — 201 amount_fen=300000 id=e003ac6a-bbbc-49d5-8e4f-a844f836e750
 OK    POST /contracts/{id}/payment-plans — 201 plan_total_fen=300000 statuses=['overdue', 'pending', 'pending']
 OK    POST payment-plans (off by 1 fen) — 422 CRM_PAYMENT_SUM_MISMATCH details={'contract_amount_fen': 100000, 'plan_total_fen': 100001, 'diff_fen': 1, 'diff_signed_fen': 1, 'direction': 'over'}
 OK    POST write-off (pending) — 409 CRM_WRITE_OFF_NOT_ALLOWED current_status=pending
-OK    POST write-off (overdue) — 200 status=written_off written_off_at=2026-12-13T22:08:37.974355+08:00
+OK    POST write-off (overdue) — 200 status=written_off written_off_at=2026-12-13T22:33:02.977292+08:00
 OK    POST invoice apply -> issue — applied=applied invoiced=invoiced invoice_no=12345678
 OK    POST invoice apply (from invoiced) — 409 CRM_INVOICE_INVALID_TRANSITION allowed=['red_reverse']
 OK    POST invoice red_reverse — 200 invoice_status=red_reversed
@@ -13,4 +13,5 @@ OK    POST receipts 60000 — 201 status=paid outstanding_fen=0
 OK    POST /payment-plans/{id}/refresh-status — 200 status=written_off (sticky)
 OK    GET  /contracts/{id} — plan_total_fen=300000 == amount_fen=300000
 DEMO PASSED
+
 exit_code: 0

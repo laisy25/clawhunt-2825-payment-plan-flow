@@ -8,6 +8,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
+from crm.constants import MAX_AMOUNT_FEN
+
 InvoiceAction = Literal["apply", "issue", "red_reverse"]
 
 
@@ -15,7 +17,9 @@ class ContractCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     contract_no: str = Field(min_length=1, max_length=64)
-    amount_fen: StrictInt = Field(gt=0)
+    # ``le`` keeps the value inside BIGINT so an oversized amount is a readable
+    # 422 instead of a driver "bigint out of range" 500.
+    amount_fen: StrictInt = Field(gt=0, le=MAX_AMOUNT_FEN)
     start_date: date
     end_date: date
     # Optional site override; falls back to the IAM-stub default when omitted.
@@ -31,7 +35,7 @@ class PlanIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     seq_no: StrictInt = Field(ge=1)
-    amount_due_fen: StrictInt = Field(gt=0)
+    amount_due_fen: StrictInt = Field(gt=0, le=MAX_AMOUNT_FEN)
     due_date: date
 
 
@@ -44,14 +48,14 @@ class PlanBatchCreate(BaseModel):
 class PlanPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    amount_due_fen: StrictInt | None = Field(default=None, gt=0)
+    amount_due_fen: StrictInt | None = Field(default=None, gt=0, le=MAX_AMOUNT_FEN)
     due_date: date | None = None
 
 
 class ReceiptCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    amount_fen: StrictInt = Field(gt=0)
+    amount_fen: StrictInt = Field(gt=0, le=MAX_AMOUNT_FEN)
     received_on: date | None = None
     note: str | None = Field(default=None, max_length=500)
 

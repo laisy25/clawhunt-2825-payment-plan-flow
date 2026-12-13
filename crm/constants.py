@@ -58,6 +58,14 @@ GRACE_ENV = "CRM_PAYMENT_GRACE_DAYS"
 DUE_WINDOW_BEFORE_DAYS = 30
 DUE_WINDOW_AFTER_DAYS = 90
 
+# --- storage limits mirrored at the application boundary --------------------
+# Money columns are PostgreSQL BIGINT; anything wider must be rejected as a
+# request error instead of reaching the driver (which would be a 500).
+MAX_AMOUNT_FEN = 9_223_372_036_854_775_807  # 2**63 - 1
+# crm_*.created_by / actor_id are VARCHAR(64); a longer X-Actor-Id would blow
+# up the INSERT, so the IAM stub validates the header first.
+MAX_ACTOR_ID_LEN = 64
+
 # --- permission codes -------------------------------------------------------
 PERM_CONTRACT_WRITE = "crm.contract.write"
 PERM_PAYMENT_WRITE_OFF = "crm.payment.write_off"

@@ -25,6 +25,7 @@ from crm.constants import (
     DUE_WINDOW_AFTER_DAYS,
     DUE_WINDOW_BEFORE_DAYS,
     GRACE_ENV,
+    MAX_AMOUNT_FEN,
     STATUS_DUE,
     STATUS_OVERDUE,
     STATUS_PAID,
@@ -133,7 +134,9 @@ def derive_payment_status(plan: Any, today: Any, grace_days: int | None = None) 
 
     if paid >= due:
         return STATUS_PAID
-    if current > due_date + timedelta(days=grace):
+    # Compare with a subtraction so a due_date near date.max cannot overflow
+    # (``due_date + timedelta(days=grace)`` raises OverflowError there).
+    if (current - due_date).days > grace:
         return STATUS_OVERDUE
     if paid > 0:
         return STATUS_PARTIAL
@@ -148,10 +151,17 @@ def derive_payment_status(plan: Any, today: Any, grace_days: int | None = None) 
 def due_date_window(contract: Any) -> tuple[date, date]:
     start = _as_date(_get(contract, "start_date"), "start_date")
     end = _as_date(_get(contract, "end_date"), "end_date")
-    return (
-        start - timedelta(days=DUE_WINDOW_BEFORE_DAYS),
-        end + timedelta(days=DUE_WINDOW_AFTER_DAYS),
-    )
+    # Clamp at the calendar edges: ``start - 30d`` / ``end + 90d`` raise
+    # OverflowError for year 1 / year 9999 contracts (a 500 without the clamp).
+    try:
+        lower = start - timedelta(days=DUE_WINDOW_BEFORE_DAYS)
+    except OverflowError:
+        lower = date.min
+    try:
+        upper = end + timedelta(days=DUE_WINDOW_AFTER_DAYS)
+    except OverflowError:
+        upper = date.max
+    return (lower, upper)
 
 
 def plan_total_fen(plans: Iterable[Any]) -> int:
@@ -168,6 +178,19 @@ def _require_int_fen(value: Any, *, field: str, seq_no: Any = None) -> int:
             "CRM_PAYMENT_AMOUNT_NOT_INTEGER",
             "amount must be an integer number of fen (float is not allowed)",
             {"field": field, "seq_no": seq_no, "value_repr": repr(value)},
+        )
+    # The money columns are BIGINT; a wider value must be a request error, not a
+    # driver-level "bigint out of range" 500.
+    if value > MAX_AMOUNT_FEN:
+        raise PlanValidationError(
+            "CRM_PAYMENT_AMOUNT_INVALID",
+            "amount must not exceed the BIGINT upper bound (9223372036854775807 fen)",
+            {
+                "field": field,
+                "seq_no": seq_no,
+                "value_repr": repr(value),
+                "max_amount_fen": MAX_AMOUNT_FEN,
+            },
         )
     return value
 

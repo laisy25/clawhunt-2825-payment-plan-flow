@@ -6,7 +6,8 @@
 - 交付物主页：`crm/validation/payment_plan.py`（校验 + 纯函数 `derive_payment_status`）
 - 状态表：见下方「状态派生表」「开票状态表」
 - 验收用例：`tests/test_derive_status.py` / `test_plan_sum.py` / `test_write_off.py` / `test_invoice.py`
-  （另有 `test_validation_rules.py` 覆盖领域层错误码与校验顺序、`test_api_misc.py` 覆盖错误信封/刷新/IAM 桩）
+  （另有 `test_validation_rules.py` 覆盖领域层错误码与校验顺序、`test_api_misc.py` 覆盖错误信封/刷新/IAM 桩、
+  `test_robustness.py` 覆盖 BIGINT / `VARCHAR(64)` / 日历边界等存储边界，确保极端输入不会变成 500）
 
 ## 1. 安装、建库、迁移、测试、演示（自包含命令块）
 
@@ -91,11 +92,14 @@ python scripts/demo_http.py
 | 期次集合为空（如删掉唯一期次） | 422 | `CRM_PAYMENT_PLANS_EMPTY` | — |
 | PATCH 既没给 `amount_due_fen` 也没给 `due_date` | 422 | `CRM_PAYMENT_PLAN_NO_CHANGES` | — |
 | 请求体金额不是整数 / ≤0（HTTP 层） | 422 | `CRM_VALIDATION_ERROR` | `errors[].loc`（如 `["body","plans","0","amount_due_fen"]`） |
-| 领域层金额非整数 / ≤0 | 422 | `CRM_PAYMENT_AMOUNT_NOT_INTEGER` / `CRM_PAYMENT_AMOUNT_INVALID` | `field` `seq_no` `value_repr` |
+| 请求体金额超过 BIGINT 上限（> 9223372036854775807 分） | 422 | `CRM_VALIDATION_ERROR` | `errors[].loc`（`le` 约束） |
+| 领域层金额非整数 / ≤0 | 422 | `CRM_PAYMENT_AMOUNT_NOT_INTEGER` / `CRM_PAYMENT_AMOUNT_INVALID` | `NOT_INTEGER`：`field` `seq_no` `value_repr`；`INVALID`（≤0 / 负数已收）：`seq_no` `amount_due_fen` |
+| 领域层金额超过 BIGINT 上限 | 422 | `CRM_PAYMENT_AMOUNT_INVALID` | `field` `seq_no` `value_repr` `max_amount_fen` |
 | 并发写入同一 `seq_no` | 409 | `CRM_PAYMENT_SEQ_CONFLICT` | `contract_id` |
 | 删除有实收的期次 | 409 | `CRM_PAYMENT_PLAN_HAS_RECEIPTS` | `plan_id` `amount_paid_fen` |
 | 非 overdue 期次核销 | 409 | `CRM_WRITE_OFF_NOT_ALLOWED` | `current_status` `required_status` |
 | 重复核销 | 409 | `CRM_WRITE_OFF_NOT_ALLOWED` | `current_status=written_off` |
+| 核销缺 reason / reason 全空白 | 422 | `CRM_WRITE_OFF_REASON_REQUIRED`（空白在 HTTP 层即 `CRM_VALIDATION_ERROR`） | — |
 | 对 written_off 期次登记到账 | 409 | `CRM_PAYMENT_PLAN_WRITTEN_OFF` | `plan_id` |
 | 开票非法流转 | 409 | `CRM_INVOICE_INVALID_TRANSITION` | `from_status` `action` `allowed_actions` |
 | issue 缺 `invoice_no` | 422 | `CRM_INVOICE_NO_REQUIRED` | — |
@@ -106,6 +110,19 @@ python scripts/demo_http.py
 | 缺少权限码 | 403 | `CRM_PERMISSION_DENIED` | `required` |
 
 `diff_fen` 取绝对值（「相差 1 分」两个方向都返回 1），方向由 `direction` / `diff_signed_fen` 表达。
+
+其它（非字段校验）错误码，同样使用统一信封：
+
+| 场景 | HTTP | code | details 关键字段 |
+| --- | --- | --- | --- |
+| 合同不存在 | 404 | `CRM_CONTRACT_NOT_FOUND` | `contract_id` |
+| 期次不存在 | 404 | `CRM_PAYMENT_PLAN_NOT_FOUND` | `plan_id` |
+| 同一租户内 `contract_no` 重复 | 409 | `CRM_CONTRACT_NO_DUPLICATE` | `contract_no` |
+| 未带 `X-Actor-Id` 且 `CRM_REQUIRE_AUTH=1` | 401 | `CRM_UNAUTHENTICATED` | — |
+| `X-Org-Id` 不是 UUID | 401 | `CRM_INVALID_TENANT_HEADER` | — |
+| `X-Actor-Id` 超过 64 字符（审计列 `VARCHAR(64)`） | 422 | `CRM_ACTOR_ID_INVALID` | `max_length` `received_length` |
+| 路由层错误（未知路径 / 方法不允许） | 404 / 405 | `CRM_HTTP_ERROR` | — |
+| 领域层 `seq_no` 不是整数（直接调用纯函数） | 422 | `CRM_PAYMENT_SEQ_INVALID` | `seq_no_repr` |
 
 注：HTTP 层用 pydantic `StrictInt` 挡浮点（`100.0` 也拒绝），所以请求体层面的非整数走
 `CRM_VALIDATION_ERROR`，定位在 `details.errors[].loc`；`CRM_PAYMENT_AMOUNT_NOT_INTEGER` /
@@ -149,6 +166,15 @@ IAM 对接点：`crm/deps.py`。生产由网关注入 `X-Actor-Id` / `X-Org-Id` 
   - 真正「重排期次金额/期数」需要一次请求内提交完整期次集合或同步改合同金额，属合同编辑 / 期次重排工单；
     本切片按工单要求只提供「整集合校验 + 不一致即 422」，未扩展该接口。这两条限制有回归测试固定行为。
 - `amount_due_fen` 必须为正整数（pydantic `StrictInt` + 数据库 CHECK）；纯函数不接受浮点金额。
+- 金额上限 `9223372036854775807` 分（PostgreSQL BIGINT）：HTTP 层由 pydantic `le` 拦成 422
+  `CRM_VALIDATION_ERROR`，领域层（直接调用纯函数，如日终批量）抛 `CRM_PAYMENT_AMOUNT_INVALID` 并带
+  `max_amount_fen`；不会把驱动的 `bigint out of range` 变成 500。
+- `X-Actor-Id` 最长 64 字符（`created_by` / `actor_id` / `written_off_by` 都是 `VARCHAR(64)`），超过返回 422
+  `CRM_ACTOR_ID_INVALID`，不会被静默截断，也不会因超长 INSERT 报 500。
+- 日历边界：合同 `start_date` / `end_date` 取 `0001-01-01` / `9999-12-31` 时，`[start-30d, end+90d]` 窗口按
+  `date.min` / `date.max` 截断；状态派生用 `(today - due_date).days > grace` 比较，两端都不会 `OverflowError`。
+- 因为「未删除期次合计恒等于合同金额」，在已有完整期次集合上**再次批量新增期次必然 422**
+  `CRM_PAYMENT_SUM_MISMATCH`（与 PATCH/DELETE 同一结构性原因，测试固定该行为）。
 - 合同创建时 `site_id` 可显式传入（UUID），不传则用 IAM 桩的默认站点；传错类型返回 422 而不是被忽略。
 - 明细与状态同事务落库；非法流转不产生部分写入（PATCH/DELETE 校验失败即 rollback）。
 - 事件表 `crm_payment_plan_events` 只追加，记录建期次、改期、到账、核销、开票、批量刷新。
@@ -160,6 +186,6 @@ crm/
   validation/payment_plan.py   # 校验 + derive_payment_status（核心交付物）
   api.py  services.py  models.py  schemas.py  deps.py  errors.py  main.py  config.py  db.py
 migrations/versions/0001_payment_plan.py
-tests/        # 95 个用例，按验收标准分文件（26/20/10/15/14/10）
+tests/        # 107 个用例，按验收标准分文件（26/20/10/15/14/10/12）
 scripts/demo_http.py
 ```

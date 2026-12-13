@@ -19,8 +19,8 @@ from dataclasses import dataclass, field
 from fastapi import Depends, Header
 
 from crm.config import settings
-from crm.constants import ALL_PERMISSIONS
-from crm.errors import forbidden, unauthorized
+from crm.constants import ALL_PERMISSIONS, MAX_ACTOR_ID_LEN
+from crm.errors import forbidden, unauthorized, unprocessable
 
 
 @dataclass(frozen=True)
@@ -50,6 +50,16 @@ def get_principal(
     anonymous = not x_actor_id
     if anonymous and settings.require_auth:
         raise unauthorized("CRM_UNAUTHENTICATED", "X-Actor-Id is required")
+
+    # The audit columns (created_by / actor_id / written_off_by) are VARCHAR(64);
+    # a longer header used to reach the INSERT and answer 500. Reject it here.
+    if x_actor_id is not None and len(x_actor_id) > MAX_ACTOR_ID_LEN:
+        raise unprocessable(
+            "CRM_ACTOR_ID_INVALID",
+            f"X-Actor-Id must be at most {MAX_ACTOR_ID_LEN} characters",
+            max_length=MAX_ACTOR_ID_LEN,
+            received_length=len(x_actor_id),
+        )
 
     if x_actor_permissions is None:
         permissions = frozenset(ALL_PERMISSIONS) if not settings.require_auth else frozenset()
