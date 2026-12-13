@@ -111,6 +111,23 @@ def test_ac4_issue_with_invalid_lengths_and_non_digits_returns_422(client, today
         assert_error(response, 422, "CRM_INVOICE_NO_INVALID")
 
 
+def test_ac4_over_long_invoice_no_is_a_domain_error_not_a_body_error(client, today):
+    """Any non-8/20-digit value reports CRM_INVOICE_NO_INVALID with its length."""
+    plan = _plan(client, today)
+    _invoice(client, plan["id"], action="apply")
+
+    response = _invoice(
+        client,
+        plan["id"],
+        action="issue",
+        invoice_no="1" * 33,
+        invoice_date=today.isoformat(),
+    )
+    detail = assert_error(response, 422, "CRM_INVOICE_NO_INVALID")
+    assert detail["details"]["received_length"] == 33
+    assert detail["details"]["allowed_lengths"] == [8, 20]
+
+
 def test_ac4_issue_requires_invoice_no(client, today):
     plan = _plan(client, today)
     _invoice(client, plan["id"], action="apply")

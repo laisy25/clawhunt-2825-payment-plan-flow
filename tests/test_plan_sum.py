@@ -228,3 +228,84 @@ def test_ac2_zero_amount_is_rejected(client, today):
     response = create_plans(client, contract["id"], [(1, 0, today + timedelta(days=30))])
     assert response.status_code == 422
     assert response.json()["detail"]["code"] == "CRM_VALIDATION_ERROR"
+
+
+# ---------------------------------------------------------------------------
+# Structural consequences of the hard invariant (sum == contract amount).
+# These pin the exact behaviour so the README's "known boundaries" stay honest.
+# ---------------------------------------------------------------------------
+def test_ac2_delete_the_only_period_is_rejected_as_empty_set(client, today):
+    contract = create_contract(client, 100_000)
+    plan_id = create_plans(client, contract["id"], [(1, 100_000, today + timedelta(days=30))]).json()[
+        "items"
+    ][0]["id"]
+
+    detail = assert_error(client.delete(f"/api/crm/payment-plans/{plan_id}"), 422, "CRM_PAYMENT_PLANS_EMPTY")
+    assert "details" not in detail or detail["details"] is None
+
+    # rollback: the period is still there
+    listed = client.get(f"/api/crm/contracts/{contract['id']}/payment-plans").json()["items"]
+    assert [item["id"] for item in listed] == [plan_id]
+
+
+def test_ac2_delete_middle_period_reports_sum_before_sequence(client, today):
+    """Deleting with 3 periods leaves seq 1,3 — but the sum error fires first."""
+    contract = create_contract(client, 300_000)
+    items = create_plans(
+        client,
+        contract["id"],
+        [
+            (1, 100_000, today + timedelta(days=30)),
+            (2, 100_000, today + timedelta(days=60)),
+            (3, 100_000, today + timedelta(days=90)),
+        ],
+    ).json()["items"]
+
+    detail = assert_error(
+        client.delete(f"/api/crm/payment-plans/{items[1]['id']}"), 422, "CRM_PAYMENT_SUM_MISMATCH"
+    )
+    assert detail["details"]["plan_total_fen"] == 200_000
+    assert detail["details"]["contract_amount_fen"] == 300_000
+    assert detail["details"]["diff_fen"] == 100_000
+    assert detail["details"]["direction"] == "under"
+
+    # no sequence error leaked instead, and the row survived the rollback
+    listed = client.get(f"/api/crm/contracts/{contract['id']}/payment-plans").json()["items"]
+    assert [item["seq_no"] for item in listed] == [1, 2, 3]
+
+
+def test_ac2_patch_amount_accepts_only_the_unchanged_value(client, today):
+    """A single-period amount change always breaks the invariant => 422 unless identical."""
+    contract = create_contract(client, 100_000)
+    plan_id = create_plans(client, contract["id"], [(1, 100_000, today + timedelta(days=30))]).json()[
+        "items"
+    ][0]["id"]
+
+    changed = assert_error(
+        client.patch(f"/api/crm/payment-plans/{plan_id}", json={"amount_due_fen": 100_001}),
+        422,
+        "CRM_PAYMENT_SUM_MISMATCH",
+    )
+    assert changed["details"]["diff_fen"] == 1
+    assert changed["details"]["direction"] == "over"
+
+    same = client.patch(f"/api/crm/payment-plans/{plan_id}", json={"amount_due_fen": 100_000})
+    assert same.status_code == 200, same.text
+    assert same.json()["amount_due_fen"] == 100_000
+
+
+def test_ac2_create_response_total_equals_the_sum_of_the_returned_periods(client, today):
+    contract = create_contract(client, 100_000)
+    body = create_plans(
+        client,
+        contract["id"],
+        [
+            (1, 33_333, today + timedelta(days=30)),
+            (2, 33_333, today + timedelta(days=60)),
+            (3, 33_334, today + timedelta(days=90)),
+        ],
+    ).json()
+
+    assert body["plan_total_fen"] == sum(item["amount_due_fen"] for item in body["items"])
+    assert body["plan_total_fen"] == client.get(f"/api/crm/contracts/{contract['id']}").json()["amount_fen"]
+

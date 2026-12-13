@@ -1,57 +1,79 @@
-python -m pytest against a freshly created PostgreSQL 16.9 database (crm2825_test; schema built by alembic upgrade head), Python 3.14.0, pytest 9.2.0
+python -m pytest against a freshly created PostgreSQL 16.2 database (crm2825_test; schema built by alembic upgrade head), Python 3.14.0, pytest 9.2.0
 
-## AC1  python -m pytest tests/test_derive_status.py -q   # derive_payment_status grace boundary matrix (>=12 parameterized cases)
+## AC1  python -m pytest tests/test_derive_status.py -q
 ..........................                                               [100%]
 ============================== warnings summary ===============================
-..\..\..\..\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1
-  C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\tmp\rv2825\repo\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-26 passed, 1 warning in 3.54s
+26 passed, 1 warning in 2.98s
 exit_code: 0
 
-## AC2  python -m pytest tests/test_plan_sum.py -q   # period sum validation 422 + details.diff_fen
-................                                                         [100%]
+## AC2  python -m pytest tests/test_plan_sum.py -q
+....................                                                     [100%]
 ============================== warnings summary ===============================
-..\..\..\..\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1
-  C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\tmp\rv2825\repo\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-16 passed, 1 warning in 3.40s
+20 passed, 1 warning in 3.37s
 exit_code: 0
 
-## AC3  python -m pytest tests/test_write_off.py -q   # write-off only on overdue
+## AC3  python -m pytest tests/test_write_off.py -q
 ..........                                                               [100%]
 ============================== warnings summary ===============================
-..\..\..\..\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1
-  C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\tmp\rv2825\repo\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-10 passed, 1 warning in 2.84s
+10 passed, 1 warning in 2.10s
 exit_code: 0
 
-## AC4  python -m pytest tests/test_invoice.py -q   # invoice transitions + invoice_no 10 digits
-..............                                                           [100%]
+## AC4  python -m pytest tests/test_invoice.py -q
+...............                                                          [100%]
 ============================== warnings summary ===============================
-..\..\..\..\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1
-  C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\tmp\rv2825\repo\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-14 passed, 1 warning in 3.87s
+15 passed, 1 warning in 3.42s
+exit_code: 0
+
+## SUPPORT  python -m pytest tests/test_validation_rules.py -q
+..........                                                               [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\tmp\rv2825\repo\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+10 passed, 1 warning in 1.68s
+exit_code: 0
+
+## SUPPORT  python -m pytest tests/test_api_misc.py -q
+..............                                                           [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\tmp\rv2825\repo\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+14 passed, 1 warning in 3.12s
 exit_code: 0
 
 ## ALL  python -m pytest -q
-........................................................................ [ 92%]
-......                                                                   [100%]
+........................................................................ [ 75%]
+.......................                                                  [100%]
 ============================== warnings summary ===============================
-..\..\..\..\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1
-  C:\Users\36315\AppData\Local\Programs\Python\Python314\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\tmp\rv2825\repo\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-78 passed, 1 warning in 13.25s
+95 passed, 1 warning in 14.19s
 exit_code: 0

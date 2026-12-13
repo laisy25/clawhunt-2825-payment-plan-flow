@@ -156,7 +156,8 @@ def _apply_derived_status(plan: PaymentPlan, *, as_of: date | None = None) -> st
 def create_contract(session: Session, payload, principal: Principal) -> Contract:
     contract = Contract(
         org_id=principal.org_id,
-        site_id=principal.site_id,
+        # An explicit site_id in the payload must be honoured, not silently dropped.
+        site_id=payload.site_id or principal.site_id,
         contract_no=payload.contract_no,
         amount_fen=payload.amount_fen,
         start_date=payload.start_date,

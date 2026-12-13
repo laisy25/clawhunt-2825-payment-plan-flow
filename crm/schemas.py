@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, field_validator
 
@@ -17,12 +18,9 @@ class ContractCreate(BaseModel):
     amount_fen: StrictInt = Field(gt=0)
     start_date: date
     end_date: date
-    site_id: str | None = None
-
-    @field_validator("start_date", "end_date")
-    @classmethod
-    def _dates_ok(cls, value: date) -> date:
-        return value
+    # Optional site override; falls back to the IAM-stub default when omitted.
+    # Typed as UUID so a malformed value is a readable 422 instead of a 500.
+    site_id: UUID | None = None
 
     def model_post_init(self, __context) -> None:  # noqa: D401 - pydantic hook
         if self.end_date < self.start_date:
@@ -75,7 +73,10 @@ class InvoiceRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     action: InvoiceAction
-    invoice_no: str | None = Field(default=None, max_length=32)
+    # No max_length here on purpose: any non-8/20-digit value must be reported by
+    # the domain rule as CRM_INVOICE_NO_INVALID (with received_length), not as a
+    # generic body-validation error.
+    invoice_no: str | None = Field(default=None)
     invoice_date: date | None = None
 
 

@@ -178,3 +178,36 @@ def test_contract_detail_returns_plan_total(client, today):
     assert body["plan_total_fen"] == 90_000
     assert body["plan_count"] == 2
     assert [plan["seq_no"] for plan in body["plans"]] == [1, 2]
+    # both sides of the invariant: the reported total is the actual sum of the rows
+    assert body["plan_total_fen"] == sum(plan["amount_due_fen"] for plan in body["plans"])
+    assert body["plan_total_fen"] == body["amount_fen"]
+
+
+def test_contract_creation_honours_an_explicit_site_id(client):
+    site_id = str(uuid.uuid4())
+    response = client.post(
+        "/api/crm/contracts",
+        json={
+            "contract_no": f"C-SITE-{uuid.uuid4().hex[:8]}",
+            "amount_fen": 10_000,
+            "start_date": "2026-09-01",
+            "end_date": "2026-12-31",
+            "site_id": site_id,
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["site_id"] == site_id
+
+
+def test_contract_creation_rejects_a_non_uuid_site_id(client):
+    response = client.post(
+        "/api/crm/contracts",
+        json={
+            "contract_no": f"C-SITE-BAD-{uuid.uuid4().hex[:8]}",
+            "amount_fen": 10_000,
+            "start_date": "2026-09-01",
+            "end_date": "2026-12-31",
+            "site_id": "not-a-uuid",
+        },
+    )
+    assert_error(response, 422, "CRM_VALIDATION_ERROR")
