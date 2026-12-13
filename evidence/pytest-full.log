@@ -93,4 +93,4 @@ tests/test_write_off.py::test_ac3_write_off_is_recorded_in_the_event_trail PASSE
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================= 78 passed, 1 warning in 13.25s ========================
+======================= 78 passed, 1 warning in 12.86s ========================

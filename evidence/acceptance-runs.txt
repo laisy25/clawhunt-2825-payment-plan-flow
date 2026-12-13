@@ -1,4 +1,4 @@
-python -m pytest against PostgreSQL 16.9 (crm2825_test), Python 3.14.0, pytest 9.2.0
+python -m pytest against a freshly created PostgreSQL 16.9 database (crm2825_test; schema built by alembic upgrade head), Python 3.14.0, pytest 9.2.0
 
 ## AC1  python -m pytest tests/test_derive_status.py -q   # derive_payment_status grace boundary matrix (>=12 parameterized cases)
 ..........................                                               [100%]
@@ -8,7 +8,7 @@ python -m pytest against PostgreSQL 16.9 (crm2825_test), Python 3.14.0, pytest 9
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-26 passed, 1 warning in 3.44s
+26 passed, 1 warning in 3.54s
 exit_code: 0
 
 ## AC2  python -m pytest tests/test_plan_sum.py -q   # period sum validation 422 + details.diff_fen
@@ -19,7 +19,7 @@ exit_code: 0
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-16 passed, 1 warning in 3.51s
+16 passed, 1 warning in 3.40s
 exit_code: 0
 
 ## AC3  python -m pytest tests/test_write_off.py -q   # write-off only on overdue
@@ -30,7 +30,7 @@ exit_code: 0
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-10 passed, 1 warning in 2.55s
+10 passed, 1 warning in 2.84s
 exit_code: 0
 
 ## AC4  python -m pytest tests/test_invoice.py -q   # invoice transitions + invoice_no 10 digits
@@ -41,7 +41,7 @@ exit_code: 0
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-14 passed, 1 warning in 3.50s
+14 passed, 1 warning in 3.87s
 exit_code: 0
 
 ## ALL  python -m pytest -q
@@ -53,5 +53,5 @@ exit_code: 0
     from starlette.testclient import TestClient as TestClient  # noqa
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-78 passed, 1 warning in 14.25s
+78 passed, 1 warning in 13.25s
 exit_code: 0
